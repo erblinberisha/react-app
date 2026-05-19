@@ -10,7 +10,15 @@
       "mcp__Claude_in_Chrome__switch_browser",
       "Bash(git init *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git remote *)",
+      "Bash(git branch *)",
+      "Bash(git push *)",
+      "Bash(gh auth *)",
+      "Bash(ls -la ~/.ssh/id_rsa 2>&1)",
+      "Bash(curl -s https://api.github.com/repos/erblinberisha/react-app)",
+      "Bash(git credential *)",
+      "Bash(git checkout *)"
     ]
   }
 }
