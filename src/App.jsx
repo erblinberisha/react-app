@@ -10,6 +10,8 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [activeTab, setActiveTab] = useState('preview')
   const [generatedCode, setGeneratedCode] = useState('')
+  const [savedComponents, setSavedComponents] = useState([])
+  const [currentComponentName, setCurrentComponentName] = useState('')
   const messagesEndRef = useRef(null)
   const clientRef = useRef(null)
 
@@ -20,11 +22,42 @@ function App() {
         dangerouslyAllowBrowser: true,
       })
     }
+    loadSavedComponents()
   }, [])
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  const loadSavedComponents = async () => {
+    try {
+      const response = await fetch('http://localhost:3001/api/components/list')
+      const data = await response.json()
+      if (data.components) {
+        setSavedComponents(data.components)
+      }
+    } catch (error) {
+      console.log('Could not load saved components')
+    }
+  }
+
+  const saveComponent = async (componentName) => {
+    if (!generatedCode || !componentName.trim()) return
+    try {
+      const response = await fetch('http://localhost:3001/api/components/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: componentName, code: generatedCode })
+      })
+      if (response.ok) {
+        setMessages(prev => [...prev, { role: 'assistant', content: `✅ Component "${componentName}" saved!` }])
+        setCurrentComponentName('')
+        await loadSavedComponents()
+      }
+    } catch (error) {
+      setMessages(prev => [...prev, { role: 'assistant', content: `Error saving component: ${error.message}` }])
+    }
+  }
 
   const generateComponent = async (prompt) => {
     setLoading(true)
@@ -47,6 +80,7 @@ Make sure to use React.createElement() for ALL elements. Center it and style wit
 
       const code = response.content[0].text
       setGeneratedCode(code)
+      setCurrentComponentName(prompt)
 
       setMessages(prev => [...prev,
         { role: 'user', content: prompt },
@@ -69,10 +103,42 @@ Make sure to use React.createElement() for ALL elements. Center it and style wit
     setInput('')
   }
 
+  const loadComponent = async (componentName) => {
+    try {
+      const fileName = componentName.replace(/\s+/g, '-').toLowerCase()
+      const response = await fetch(`http://localhost:3001/api/components/${fileName}`)
+      const data = await response.json()
+
+      setGeneratedCode(data.code)
+      setCurrentComponentName(componentName)
+      setMessages(prev => [...prev, { role: 'assistant', content: `Loaded component: ${componentName}` }])
+    } catch (error) {
+      setMessages(prev => [...prev, { role: 'assistant', content: `Error loading component: ${error.message}` }])
+    }
+  }
+
   return (
     <div className="app-container">
       <div className="sidebar">
         <h1>React Component Generator</h1>
+
+        {savedComponents.length > 0 && (
+          <div className="saved-components">
+            <h3>Saved Components</h3>
+            <div className="components-list">
+              {savedComponents.map((comp, idx) => (
+                <button
+                  key={idx}
+                  className={`component-item ${currentComponentName === comp.name ? 'active' : ''}`}
+                  onClick={() => loadComponent(comp.name)}
+                >
+                  {comp.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="chat-container">
           <div className="messages">
             {messages.map((msg, idx) => (
@@ -84,6 +150,21 @@ Make sure to use React.createElement() for ALL elements. Center it and style wit
             <div ref={messagesEndRef} />
           </div>
         </div>
+
+        {generatedCode && (
+          <div className="save-form">
+            <input
+              type="text"
+              value={currentComponentName}
+              onChange={(e) => setCurrentComponentName(e.target.value)}
+              placeholder="Component name..."
+            />
+            <button onClick={() => saveComponent(currentComponentName)} className="save-btn">
+              Save
+            </button>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="input-form">
           <input
             type="text"
@@ -146,13 +227,11 @@ Make sure to use React.createElement() for ALL elements. Center it and style wit
                           const { createRoot } = ReactDOM;
 
                           try {
-                            // Make React global for createElement calls
                             window.React = React;
-
                             ${generatedCode}
 
                             if (!window.Component) {
-                              throw new Error('Component not found. Make sure code assigns to window.Component');
+                              throw new Error('Component not found');
                             }
 
                             const root = createRoot(document.getElementById('root'));
